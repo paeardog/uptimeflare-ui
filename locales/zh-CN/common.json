@@ -33,5 +33,20 @@
   "All": "全部",
   "Select monitor": "选择监控",
   "Backwards": "← 上一月",
-  "Forward": "下一月 →"
+  "Forward": "下一月 →",
+  "Services": "服务",
+  "Availability": "可用率",
+  "Recent checks": "最近检查",
+  "Last checked": "最后检查",
+  "Theme": "主题",
+  "System theme": "跟随系统",
+  "Light": "浅色",
+  "Dark": "深色",
+  "up": "正常",
+  "down": "异常",
+  "Down": "宕机",
+  "Maintenance": "维护",
+  "Degraded": "部分异常",
+  "avg": "均值",
+  "p95": "P95"
 }

@@ -1,9 +1,6 @@
 import { MaintenanceConfig, MonitorTarget } from '@/types/config'
-import { Center, Container, Title, Collapse, Button, Box } from '@mantine/core'
-import { IconCircleCheck, IconAlertCircle, IconPlus, IconMinus } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import MaintenanceAlert from './MaintenanceAlert'
-import { pageConfig } from '@/uptime.config'
 import { useTranslation } from 'react-i18next'
 
 function useWindowVisibility() {
@@ -26,29 +23,33 @@ export default function OverallStatus({
   monitors: MonitorTarget[]
 }) {
   const { t } = useTranslation('common')
-  let group = pageConfig.group
-  let groupedMonitor = (group && Object.keys(group).length > 0) || false
+
+  const total = state.overallUp + state.overallDown
+  const tone = total === 0 ? 'unknown' : state.overallUp === 0 ? 'down' : state.overallDown === 0 ? 'up' : 'mixed'
 
   let statusString = ''
-  let icon = <IconAlertCircle style={{ width: 64, height: 64, color: '#b91c1c' }} />
-  if (state.overallUp === 0 && state.overallDown === 0) {
+  if (total === 0) {
     statusString = t('No data yet')
   } else if (state.overallUp === 0) {
     statusString = t('All systems not operational')
   } else if (state.overallDown === 0) {
     statusString = t('All systems operational')
-    icon = <IconCircleCheck style={{ width: 64, height: 64, color: '#059669' }} />
   } else {
-    statusString = t('Some systems not operational', {
-      down: state.overallDown,
-      total: state.overallUp + state.overallDown,
-    })
+    statusString = t('Some systems not operational', { down: state.overallDown, total })
   }
+
+  const toneLabel =
+    tone === 'up'
+      ? t('Operational')
+      : tone === 'down'
+        ? t('Down')
+        : tone === 'mixed'
+          ? t('Degraded')
+          : t('No data yet')
 
   const [openTime] = useState(Math.round(Date.now() / 1000))
   const [currentTime, setCurrentTime] = useState(Math.round(Date.now() / 1000))
   const isWindowVisible = useWindowVisibility()
-  const [expandUpcoming, setExpandUpcoming] = useState(false)
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -86,52 +87,48 @@ export default function OverallStatus({
     }))
 
   return (
-    <Container size="md" mt="xl">
-      <Center>{icon}</Center>
-      <Title mt="sm" style={{ textAlign: 'center' }} order={1}>
-        {statusString}
-      </Title>
-      <Title mt="sm" style={{ textAlign: 'center', color: '#70778c' }} order={5}>
-        {t('Last updated on', {
-          date: new Date(state.lastUpdate * 1000).toLocaleString(),
-          seconds: currentTime - state.lastUpdate,
-        })}
-      </Title>
+    <>
+      <section className="banner" data-tone={tone}>
+        <div className="banner-top">
+          <div>
+            <h2 className="banner-title">{statusString}</h2>
+            <div className="banner-sub">
+              {t('Last updated on', {
+                date: new Date(state.lastUpdate * 1000).toLocaleString(),
+                seconds: currentTime - state.lastUpdate,
+              })}
+            </div>
+          </div>
+          <span className={`pill pill-${tone}`}>{toneLabel}</span>
+        </div>
 
-      {/* Upcoming Maintenance */}
-      {upcomingMaintenances.length > 0 && (
-        <>
-          <Title mt="4px" style={{ textAlign: 'center', color: '#70778c' }} order={5}>
-            {t('upcoming maintenance', { count: upcomingMaintenances.length })}{' '}
-            <span
-              style={{ textDecoration: 'underline', cursor: 'pointer' }}
-              onClick={() => setExpandUpcoming(!expandUpcoming)}
-            >
-              {expandUpcoming ? t('Hide') : t('Show')}
+        <div className="summary">
+          <span className="chip chip-up">
+            <b>{state.overallUp}</b> {t('up')}
+          </span>
+          <span className="chip chip-down">
+            <b>{state.overallDown}</b> {t('down')}
+          </span>
+          {activeMaintenances.length > 0 && (
+            <span className="chip chip-maint">
+              <b>{activeMaintenances.length}</b> {t('Maintenance')}
             </span>
-          </Title>
+          )}
+        </div>
+      </section>
 
-          <Collapse in={expandUpcoming}>
-            {upcomingMaintenances.map((maintenance, idx) => (
-              <MaintenanceAlert
-                key={`upcoming-${idx}`}
-                maintenance={maintenance}
-                style={{ maxWidth: groupedMonitor ? '897px' : '865px' }}
-                upcoming
-              />
-            ))}
-          </Collapse>
-        </>
-      )}
-
-      {/* Active Maintenance */}
       {activeMaintenances.map((maintenance, idx) => (
-        <MaintenanceAlert
-          key={`active-${idx}`}
-          maintenance={maintenance}
-          style={{ maxWidth: groupedMonitor ? '897px' : '865px' }}
-        />
+        <MaintenanceAlert key={`active-${idx}`} maintenance={maintenance} />
       ))}
-    </Container>
+
+      {upcomingMaintenances.length > 0 && (
+        <details className="upcoming">
+          <summary>{t('upcoming maintenance', { count: upcomingMaintenances.length })}</summary>
+          {upcomingMaintenances.map((maintenance, idx) => (
+            <MaintenanceAlert key={`upcoming-${idx}`} maintenance={maintenance} upcoming />
+          ))}
+        </details>
+      )}
+    </>
   )
 }

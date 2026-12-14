@@ -1,6 +1,4 @@
-import { Text, Tooltip } from '@mantine/core'
 import { MonitorState, MonitorTarget } from '@/types/config'
-import { IconAlertCircle, IconAlertTriangle, IconCircleCheck } from '@tabler/icons-react'
 import DetailChart from './DetailChart'
 import DetailBar from './DetailBar'
 import { getColor } from '@/util/color'
@@ -15,90 +13,115 @@ export default function MonitorDetail({
   state: MonitorState
 }) {
   const { t } = useTranslation('common')
+  const latency = state.latency[monitor.id] ?? []
+  const hasData = latency.length > 0
 
-  if (!state.latency[monitor.id])
-    return (
-      <>
-        <Text mt="sm" fw={700}>
-          {monitor.name}
-        </Text>
-        <Text mt="sm" fw={700}>
-          {t('No data available')}
-        </Text>
-      </>
-    )
-
-  let statusIcon =
-    state.incident[monitor.id].slice(-1)[0].end === null ? (
-      <IconAlertCircle
-        style={{ width: '1.25em', height: '1.25em', color: '#b91c1c', marginRight: '3px' }}
-      />
-    ) : (
-      <IconCircleCheck
-        style={{ width: '1.25em', height: '1.25em', color: '#059669', marginRight: '3px' }}
-      />
-    )
-
-  // Hide real status icon if monitor is in maintenance
   const now = new Date()
   const hasMaintenance = maintenances
     .filter((m) => now >= new Date(m.start) && (!m.end || now <= new Date(m.end)))
     .find((maintenance) => maintenance.monitors?.includes(monitor.id))
-  if (hasMaintenance)
-    statusIcon = (
-      <IconAlertTriangle
-        style={{
-          width: '1.25em',
-          height: '1.25em',
-          color: '#fab005',
-          marginRight: '3px',
-        }}
-      />
-    )
 
-  let totalTime = Date.now() / 1000 - state.incident[monitor.id][0].start[0]
-  let downTime = 0
-  for (let incident of state.incident[monitor.id]) {
-    downTime += (incident.end ?? Date.now() / 1000) - incident.start[0]
+  const incidents = state.incident[monitor.id] ?? []
+  const lastIncident = incidents.length > 0 ? incidents[incidents.length - 1] : undefined
+  const isDown = lastIncident ? lastIncident.end === null : false
+  const tone = hasMaintenance ? 'maintenance' : !hasData ? 'unknown' : isDown ? 'down' : 'up'
+
+  let uptimeValue = 100
+  if (hasData && incidents.length > 0) {
+    const totalTime = Date.now() / 1000 - incidents[0].start[0]
+    let downTime = 0
+    for (const incident of incidents) {
+      downTime += (incident.end ?? Date.now() / 1000) - incident.start[0]
+    }
+    uptimeValue = ((totalTime - downTime) / totalTime) * 100
+  }
+  const uptimeLabel = `${uptimeValue.toFixed(3).replace(/\.?0+$/, '')}%`
+
+  const pings = latency.map((point) => point.ping).filter((point) => point > 0)
+  let avgPing: number | null = null
+  let p95Ping: number | null = null
+  if (pings.length > 0) {
+    let sum = 0
+    for (const ping of pings) sum += ping
+    avgPing = Math.round(sum / pings.length)
+    const sorted = [...pings]
+    for (let i = 0; i < sorted.length; i++) {
+      for (let j = 0; j < sorted.length - 1 - i; j++) {
+        if (sorted[j] > sorted[j + 1]) {
+          const tmp = sorted[j]
+          sorted[j] = sorted[j + 1]
+          sorted[j + 1] = tmp
+        }
+      }
+    }
+    p95Ping = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))]
   }
 
-  const uptimePercent = (((totalTime - downTime) / totalTime) * 100).toPrecision(4)
+  const type =
+    monitor.method === 'TCP_PING' ? 'TCP' : monitor.method === 'ICMP_PING' ? 'ICMP' : 'HTTP'
 
-  // Conditionally render monitor name with or without hyperlink based on monitor.url presence
-  const monitorNameElement = (
-    <Text mt="sm" fw={700} style={{ display: 'inline-flex', alignItems: 'center' }}>
-      {monitor.statusPageLink ? (
-        <a
-          href={monitor.statusPageLink}
-          target="_blank"
-          style={{ display: 'inline-flex', alignItems: 'center', color: 'inherit' }}
-        >
-          {statusIcon} {monitor.name}
-        </a>
-      ) : (
-        <>
-          {statusIcon} {monitor.name}
-        </>
-      )}
-    </Text>
-  )
+  const recent = latency.slice(-60)
+  const lastChecked =
+    recent.length > 0 ? new Date(recent[recent.length - 1].time * 1000).toLocaleString() : null
 
   return (
-    <>
-      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-        {monitor.tooltip ? (
-          <Tooltip label={monitor.tooltip}>{monitorNameElement}</Tooltip>
-        ) : (
-          monitorNameElement
+    <article className="card">
+      <div className="card-row">
+        <div className="card-lhs">
+          <span className={`dot dot-${tone}`} />
+          <div className="card-main">
+            <div className="card-name" title={monitor.tooltip ?? undefined}>
+              {monitor.statusPageLink ? (
+                <a href={monitor.statusPageLink} target="_blank" rel="noreferrer">
+                  {monitor.name}
+                </a>
+              ) : (
+                monitor.name
+              )}
+            </div>
+            <div className="card-type">{type}</div>
+          </div>
+        </div>
+        {hasData && (
+          <div className="card-percent" style={{ color: getColor(uptimeValue, true) }}>
+            {uptimeLabel}
+          </div>
         )}
-
-        <Text mt="sm" fw={700} style={{ display: 'inline', color: getColor(uptimePercent, true) }}>
-          {t('Overall', { percent: uptimePercent })}
-        </Text>
       </div>
 
-      <DetailBar monitor={monitor} state={state} />
-      {!monitor.hideLatencyChart && <DetailChart monitor={monitor} state={state} />}
-    </>
+      {hasData ? (
+        <>
+          <div className="label">{t('Availability')} (90d)</div>
+          <DetailBar monitor={monitor} state={state} />
+
+          <div className="label">{t('Recent checks')}</div>
+          <div className="strip strip-beats">
+            {recent.map((point) => (
+              <span
+                key={point.time}
+                className={`beat tip ${point.ping > 0 ? 'beat-up' : 'beat-down'}`}
+                data-tip={`${new Date(point.time * 1000).toLocaleString()}\n${
+                  point.ping > 0 ? `${point.ping} ms` : t('Down')
+                }`}
+              />
+            ))}
+          </div>
+
+          <div className="foot">
+            {[
+              lastChecked ? `${t('Last checked')}: ${lastChecked}` : null,
+              avgPing !== null ? `${t('avg')} ${avgPing}ms` : null,
+              p95Ping !== null ? `${t('p95')} ${p95Ping}ms` : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </div>
+
+          {!monitor.hideLatencyChart && <DetailChart monitor={monitor} state={state} />}
+        </>
+      ) : (
+        <p className="foot">{t('No data available')}</p>
+      )}
+    </article>
   )
 }

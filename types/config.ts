@@ -2,6 +2,7 @@ import type { Env } from '../worker/src'
 
 export type PageConfig = {
   title?: string
+  description?: string
   links?: PageConfigLink[]
   group?: PageConfigGroup
   favicon?: string

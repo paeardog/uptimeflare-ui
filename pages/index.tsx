@@ -1,19 +1,16 @@
 import Head from 'next/head'
 
-import { Inter } from 'next/font/google'
 import { MonitorTarget } from '@/types/config'
 import { maintenances, pageConfig } from '@/uptime.config'
 import OverallStatus from '@/components/OverallStatus'
 import Header from '@/components/Header'
 import MonitorList from '@/components/MonitorList'
-import { Center, Text } from '@mantine/core'
 import MonitorDetail from '@/components/MonitorDetail'
 import Footer from '@/components/Footer'
 import { useTranslation } from 'react-i18next'
 import { CompactedMonitorStateWrapper, getFromStore } from '@/worker/src/store'
 
 export const runtime = 'experimental-edge'
-const inter = Inter({ subsets: ['latin'] })
 
 export default function Home({
   compactedStateStr,
@@ -32,14 +29,24 @@ export default function Home({
   if (monitorId) {
     const monitor = monitors.find((monitor) => monitor.id === monitorId)
     if (!monitor || !state) {
-      return <Text fw={700}>{t('Monitor not found', { id: monitorId })}</Text>
+      return (
+        <div className="wrap main">
+          <p className="empty">{t('Monitor not found', { id: monitorId })}</p>
+        </div>
+      )
     }
     return (
-      <div style={{ maxWidth: '810px' }}>
-        <MonitorDetail monitor={monitor} state={state} />
+      <div className="wrap main">
+        <div style={{ maxWidth: '810px', margin: '0 auto' }}>
+          <MonitorDetail monitor={monitor} state={state} />
+        </div>
       </div>
     )
   }
+
+  const total = state.overallUp + state.overallDown
+  const tone =
+    total === 0 ? 'unknown' : state.overallUp === 0 ? 'down' : state.overallDown === 0 ? 'up' : 'mixed'
 
   return (
     <>
@@ -48,19 +55,19 @@ export default function Home({
         <link rel="icon" href={pageConfig.favicon ?? '/favicon.png'} />
       </Head>
 
-      <main className={inter.className}>
-        <Header />
+      <main>
+        <Header tone={tone as 'up' | 'down' | 'mixed' | 'unknown'} />
 
-        {state.lastUpdate === 0 ? (
-          <Center>
-            <Text fw={700}>{t('Monitor State not defined')}</Text>
-          </Center>
-        ) : (
-          <div>
-            <OverallStatus state={state} monitors={monitors} maintenances={maintenances} />
-            <MonitorList monitors={monitors} state={state} />
-          </div>
-        )}
+        <div className="wrap main">
+          {state.lastUpdate === 0 ? (
+            <p className="empty">{t('Monitor State not defined')}</p>
+          ) : (
+            <>
+              <OverallStatus state={state} monitors={monitors} maintenances={maintenances} />
+              <MonitorList monitors={monitors} state={state} />
+            </>
+          )}
+        </div>
 
         <Footer />
       </main>
@@ -78,6 +85,7 @@ export async function getServerSideProps() {
     return {
       id: monitor.id,
       name: monitor.name,
+      method: monitor.method,
       // @ts-ignore
       tooltip: monitor?.tooltip,
       // @ts-ignore

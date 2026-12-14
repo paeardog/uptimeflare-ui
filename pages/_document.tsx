@@ -1,11 +1,12 @@
 import { Html, Head, Main, NextScript } from 'next/document'
-import { ColorSchemeScript } from '@mantine/core'
+
+const themeScript = `try{var s=localStorage.getItem('theme')||'system';var d=s==='dark'||(s==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light';document.documentElement.style.colorScheme=d?'dark':'light'}catch(e){}`
 
 export default function Document() {
   return (
     <Html lang="en">
       <Head>
-        <ColorSchemeScript defaultColorScheme="auto" />
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </Head>
       <body>
         <Main />

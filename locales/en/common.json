@@ -33,5 +33,20 @@
   "All": "All",
   "Select monitor": "Select monitor",
   "Backwards": "← Backwards",
-  "Forward": "Forward →"
+  "Forward": "Forward →",
+  "Services": "Services",
+  "Availability": "Availability",
+  "Recent checks": "Recent checks",
+  "Last checked": "Last checked",
+  "Theme": "Theme",
+  "System theme": "System",
+  "Light": "Light",
+  "Dark": "Dark",
+  "up": "up",
+  "down": "down",
+  "Down": "Down",
+  "Maintenance": "Maintenance",
+  "Degraded": "Degraded",
+  "avg": "avg",
+  "p95": "P95"
 }

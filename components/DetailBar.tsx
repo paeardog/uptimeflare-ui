@@ -1,11 +1,19 @@
 import { MonitorState, MonitorTarget } from '@/types/config'
 import { getColor } from '@/util/color'
-import { Box, Tooltip, Modal } from '@mantine/core'
-import { useResizeObserver } from '@mantine/hooks'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 const moment = require('moment')
 require('moment-precise-range-plugin')
+
+type DetailDay = {
+  key: number
+  dayStart: number
+  percent: string
+  downTime: number
+  reasons: string[]
+}
+
+type ModalState = { title: string; lines: string[] } | null
 
 export default function DetailBar({
   monitor,
@@ -15,40 +23,46 @@ export default function DetailBar({
   state: MonitorState
 }) {
   const { t } = useTranslation('common')
-  const [barRef, barRect] = useResizeObserver()
-  const [modalOpened, setModalOpened] = useState(false)
-  const [modalTitle, setModalTitle] = useState('')
-  const [modelContent, setModelContent] = useState(<div />)
+  const [modal, setModal] = useState<ModalState>(null)
+
+  useEffect(() => {
+    if (!modal) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setModal(null)
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [modal])
 
   const overlapLen = (x1: number, x2: number, y1: number, y2: number) => {
     return Math.max(0, Math.min(x2, y2) - Math.max(x1, y1))
   }
 
-  const uptimePercentBars = []
-
   const currentTime = Math.round(Date.now() / 1000)
-  const montiorStartTime = state.incident[monitor.id][0].start[0]
+  const monitorStartTime = state.incident[monitor.id]?.[0]?.start?.[0] ?? currentTime
+  const incidents = state.incident[monitor.id] ?? []
 
   const todayStart = new Date()
   todayStart.setHours(0, 0, 0, 0)
+
+  const days: DetailDay[] = []
 
   for (let i = 89; i >= 0; i--) {
     const dayStart = Math.round(todayStart.getTime() / 1000) - i * 86400
     const dayEnd = dayStart + 86400
 
-    const dayMonitorTime = overlapLen(dayStart, dayEnd, montiorStartTime, currentTime)
+    const dayMonitorTime = overlapLen(dayStart, dayEnd, monitorStartTime, currentTime)
     let dayDownTime = 0
 
     let incidentReasons: string[] = []
 
-    for (let incident of state.incident[monitor.id]) {
+    for (let incident of incidents) {
       const incidentStart = incident.start[0]
       const incidentEnd = incident.end ?? currentTime
 
       const overlap = overlapLen(dayStart, dayEnd, incidentStart, incidentEnd)
       dayDownTime += overlap
 
-      // Incident history for the day
       if (overlap > 0) {
         for (let i = 0; i < incident.error.length; i++) {
           let partStart = incident.start[i]
@@ -74,87 +88,85 @@ export default function DetailBar({
 
     const dayPercent = (((dayMonitorTime - dayDownTime) / dayMonitorTime) * 100).toPrecision(4)
 
-    uptimePercentBars.push(
-      <Tooltip
-        multiline
-        key={i}
-        events={{ hover: true, focus: false, touch: true }}
-        label={
-          Number.isNaN(Number(dayPercent)) ? (
-            t('No Data')
-          ) : (
-            <>
-              <div>
-                {t('percent at date', {
-                  percent: dayPercent,
-                  date: new Date(dayStart * 1000).toLocaleDateString(),
-                })}
-              </div>
-              {dayDownTime > 0 && (
-                <div>
-                  {t('Down for', {
-                    duration: moment.preciseDiff(moment(0), moment(dayDownTime * 1000)),
-                  })}
-                </div>
-              )}
-            </>
-          )
-        }
-      >
-        <div
-          style={{
-            height: '20px',
-            width: '7px',
-            background: getColor(dayPercent, false),
-            borderRadius: '2px',
-            marginLeft: '1px',
-            marginRight: '1px',
-          }}
-          onClick={() => {
-            if (dayDownTime > 0) {
-              setModalTitle(
-                t('incidents at', {
-                  name: monitor.name,
-                  date: new Date(dayStart * 1000).toLocaleDateString(),
-                })
-              )
-              setModelContent(
-                <>
-                  {incidentReasons.map((reason, index) => (
-                    <div key={index}>{reason}</div>
-                  ))}
-                </>
-              )
-              setModalOpened(true)
-            }
-          }}
-        />
-      </Tooltip>
-    )
+    days.push({ key: i, dayStart, percent: dayPercent, downTime: dayDownTime, reasons: incidentReasons })
+  }
+
+  const openDay = (day: DetailDay) => {
+    if (day.downTime <= 0) return
+    setModal({
+      title: t('incidents at', {
+        name: monitor.name,
+        date: new Date(day.dayStart * 1000).toLocaleDateString(),
+      }),
+      lines: day.reasons,
+    })
   }
 
   return (
     <>
-      <Modal
-        opened={modalOpened}
-        onClose={() => setModalOpened(false)}
-        title={modalTitle}
-        size={'40em'}
-      >
-        {modelContent}
-      </Modal>
-      <Box
-        style={{
-          display: 'flex',
-          flexWrap: 'nowrap',
-          marginTop: '10px',
-          marginBottom: '5px',
-        }}
-        visibleFrom="540"
-        ref={barRef}
-      >
-        {uptimePercentBars.slice(Math.floor(Math.max(9 * 90 - barRect.width, 0) / 9), 90)}
-      </Box>
+      <div className="strip">
+        {days.map((day) => {
+          const hasData = !Number.isNaN(Number(day.percent))
+          const tooltip = hasData
+            ? `${t('percent at date', {
+                percent: day.percent,
+                date: new Date(day.dayStart * 1000).toLocaleDateString(),
+              })}${
+                day.downTime > 0
+                  ? '\n' +
+                    t('Down for', {
+                      duration: moment.preciseDiff(moment(0), moment(day.downTime * 1000)),
+                    })
+                  : ''
+              }`
+            : t('No Data')
+
+          return (
+            <span
+              key={day.key}
+              className="cell tip"
+              data-tip={tooltip}
+              role={day.downTime > 0 ? 'button' : undefined}
+              tabIndex={day.downTime > 0 ? 0 : undefined}
+              aria-label={day.downTime > 0 ? tooltip.replace(/\n/g, ' ') : undefined}
+              style={{
+                background: getColor(day.percent, false),
+                cursor: day.downTime > 0 ? 'pointer' : 'default',
+              }}
+              onClick={() => openDay(day)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault()
+                  openDay(day)
+                }
+              }}
+            />
+          )
+        })}
+      </div>
+
+      <div className="strip-legend">
+        <span>{new Date(days[0].dayStart * 1000).toLocaleDateString()}</span>
+        <span>{new Date().toLocaleDateString()}</span>
+      </div>
+
+      {modal && (
+        <div className="modal-backdrop" onClick={() => setModal(null)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head">
+              <span>{modal.title}</span>
+              <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="close">
+                ×
+              </button>
+            </div>
+            {modal.lines.map((line, idx) => (
+              <div className="modal-line" key={idx}>
+                {line}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </>
   )
 }

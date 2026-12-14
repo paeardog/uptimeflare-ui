@@ -1,10 +1,8 @@
 import Head from 'next/head'
 
-import { Inter } from 'next/font/google'
 import { MaintenanceConfig, MonitorTarget } from '@/types/config'
 import { maintenances, pageConfig } from '@/uptime.config'
 import Header from '@/components/Header'
-import { Box, Button, Center, Container, Group, Select } from '@mantine/core'
 import Footer from '@/components/Footer'
 import { useEffect, useState } from 'react'
 import MaintenanceAlert from '@/components/MaintenanceAlert'
@@ -12,7 +10,6 @@ import NoIncidentsAlert from '@/components/NoIncidents'
 import { useTranslation } from 'react-i18next'
 
 export const runtime = 'experimental-edge'
-const inter = Inter({ subsets: ['latin'] })
 
 function getSelectedMonth() {
   const hash = window.location.hash.replace('#', '')
@@ -56,7 +53,7 @@ function getPrevNextMonth(monthStr: string) {
 
 export default function IncidentsPage({ monitors }: { monitors: MonitorTarget[] }) {
   const { t } = useTranslation('common')
-  const [selectedMonitor, setSelectedMonitor] = useState<string | null>('')
+  const [selectedMonitor, setSelectedMonitor] = useState<string>('')
   const [selectedMonth, setSelectedMonth] = useState(getSelectedMonth())
 
   useEffect(() => {
@@ -87,46 +84,43 @@ export default function IncidentsPage({ monitors }: { monitors: MonitorTarget[] 
         <link rel="icon" href={pageConfig.favicon ?? '/favicon.png'} />
       </Head>
 
-      <main className={inter.className}>
-        <Header
-          style={{
-            marginBottom: '40px',
-          }}
-        />
-        <Center>
-          <Container size="md" style={{ width: '100%' }}>
-            <Group justify="end" mb="md">
-              <Select
-                placeholder={t('Select monitor')}
-                data={monitorOptions}
-                value={selectedMonitor}
-                onChange={setSelectedMonitor}
-                clearable
-                style={{ maxWidth: 300, float: 'right' }}
-              />
-            </Group>
-            <Box>
-              {monitorFilteredIncidents.length === 0 ? (
-                <NoIncidentsAlert />
-              ) : (
-                monitorFilteredIncidents.map((incident, i) => (
-                  <MaintenanceAlert key={i} maintenance={incident} />
-                ))
-              )}
-            </Box>
-            <Group justify="space-between" mt="md">
-              <Button variant="default" onClick={() => (window.location.hash = prev)}>
+      <main>
+        <Header />
+
+        <div className="wrap main">
+          <div className="toolbar">
+            <div className="seg">
+              <button type="button" className="btn" onClick={() => (window.location.hash = prev)}>
                 {t('Backwards')}
-              </Button>
-              <Box style={{ alignSelf: 'center', fontWeight: 500, fontSize: 18 }}>
-                {selectedMonth}
-              </Box>
-              <Button variant="default" onClick={() => (window.location.hash = next)}>
+              </button>
+              <span className="month-label">{selectedMonth}</span>
+              <button type="button" className="btn" onClick={() => (window.location.hash = next)}>
                 {t('Forward')}
-              </Button>
-            </Group>
-          </Container>
-        </Center>
+              </button>
+            </div>
+            <select
+              className="select"
+              value={selectedMonitor}
+              onChange={(e) => setSelectedMonitor(e.target.value)}
+              aria-label={t('Select monitor')}
+            >
+              {monitorOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {monitorFilteredIncidents.length === 0 ? (
+            <NoIncidentsAlert />
+          ) : (
+            monitorFilteredIncidents.map((incident, i) => (
+              <MaintenanceAlert key={i} maintenance={incident} />
+            ))
+          )}
+        </div>
+
         <Footer />
       </main>
     </>

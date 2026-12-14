@@ -13,6 +13,7 @@ import {
 import 'chartjs-adapter-moment'
 import { MonitorState, MonitorTarget } from '@/types/config'
 import { codeToCountry } from '@/util/iata'
+import { useThemeVar } from '@/util/useThemeVar'
 import { useTranslation } from 'react-i18next'
 
 ChartJS.register(
@@ -34,6 +35,9 @@ export default function DetailChart({
   state: MonitorState
 }) {
   const { t } = useTranslation('common')
+  const lineColor = useThemeVar('--chart-line', '#64748b')
+  const gridColor = useThemeVar('--chart-grid', 'rgba(100, 116, 139, 0.16)')
+  const tickColor = useThemeVar('--chart-tick', '#94a3b8')
   const latencyData = state.latency[monitor.id].map((point) => ({
     x: point.time * 1000,
     y: point.ping,
@@ -44,7 +48,7 @@ export default function DetailChart({
     datasets: [
       {
         data: latencyData,
-        borderColor: 'rgb(112, 119, 140)',
+        borderColor: lineColor,
         borderWidth: 2,
         radius: 0,
         cubicInterpolationMode: 'monotone' as const,
@@ -80,6 +84,11 @@ export default function DetailChart({
         display: true,
         text: t('Response times'),
         align: 'start' as const,
+        color: tickColor,
+        font: {
+          size: 11,
+          weight: '400',
+        },
       },
     },
     scales: {
@@ -89,13 +98,25 @@ export default function DetailChart({
           source: 'auto' as const,
           maxRotation: 0,
           autoSkip: true,
+          color: tickColor,
+        },
+        grid: {
+          color: gridColor,
+        },
+      },
+      y: {
+        ticks: {
+          color: tickColor,
+        },
+        grid: {
+          color: gridColor,
         },
       },
     },
   }
 
   return (
-    <div style={{ height: '150px' }}>
+    <div className="chart">
       <Line options={options} data={data} />
     </div>
   )
