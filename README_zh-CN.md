@@ -6,7 +6,7 @@
 
 监控引擎、配置格式和部署流程与上游完全一致，只重做了 UI 层：移除 Mantine，改用一套自包含的 CSS 设计系统——slate 色板、分组监控卡片、可用率条与心跳条，明暗两套语义色各自独立。
 
-基于 [lyc8503](https://github.com/lyc8503) 的 UptimeFlare，MIT 许可。保留了上游完整提交历史，后续可以合并上游更新。
+基于 [lyc8503](https://github.com/lyc8503) 的 UptimeFlare，Apache-2.0 许可。保留了上游完整提交历史，后续可以合并上游更新。
 
 ## 截图
 
@@ -85,4 +85,4 @@ git merge upstream/main
 
 ## 许可
 
-MIT，与上游一致，见 [LICENSE](LICENSE)。
+Apache License 2.0，与上游一致，见 [LICENSE](LICENSE)。

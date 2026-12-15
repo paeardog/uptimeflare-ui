@@ -6,7 +6,7 @@ A redesigned front end for [UptimeFlare](https://github.com/lyc8503/UptimeFlare)
 
 The monitoring engine, configuration format and deployment process are unchanged from upstream. Only the UI layer was replaced: Mantine was removed in favour of a self-contained CSS design system with a slate palette, grouped monitor cards, availability and heartbeat strips, and separate light/dark semantic colors.
 
-Based on UptimeFlare by [lyc8503](https://github.com/lyc8503), MIT licensed. Upstream history is preserved, so updates can be merged in later.
+Based on UptimeFlare by [lyc8503](https://github.com/lyc8503), Apache-2.0 licensed. Upstream history is preserved, so updates can be merged in later.
 
 ## Screenshots
 
@@ -85,4 +85,4 @@ Conflicts are expected in `components/`, `pages/` and `styles/`, since those wer
 
 ## License
 
-MIT, as upstream. See [LICENSE](LICENSE).
+Apache License 2.0, as upstream. See [LICENSE](LICENSE).
