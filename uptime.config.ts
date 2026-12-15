@@ -9,7 +9,7 @@ const pageConfig: PageConfig = {
     { link: 'https://github.com/paeardog', label: 'GitHub', highlight: true },
   ],
   group: {
-    Website: ['blog', 'drive'],
+    Website: ['blog', 'drive', 'me'],
     API: ['meting'],
     Server: ['server'],
   },
@@ -36,6 +36,16 @@ const workerConfig: WorkerConfig = {
       timeout: 10000,
       statusPageLink: 'https://drive.paeardog.top/',
       tooltip: '自建 OpenList 网盘',
+    },
+    {
+      id: 'me',
+      name: '个人主页',
+      method: 'GET',
+      target: 'https://me.paeardog.top',
+      expectedCodes: [200],
+      timeout: 10000,
+      statusPageLink: 'https://me.paeardog.top',
+      tooltip: '个人主页，托管在 GitHub Pages',
     },
     {
       id: 'meting',
