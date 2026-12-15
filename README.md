@@ -1,90 +1,88 @@
-<div align="right">
-  <a title="English" href="README.md"><img src="https://img.shields.io/badge/-English-A31F34?style=for-the-badge" alt="English" /></a>
-  <a title="简体中文" href="README_zh-CN.md"><img src="https://img.shields.io/badge/-%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-545759?style=for-the-badge" alt="简体中文"></a>
-</div>
+[English](README.md) | [简体中文](README_zh-CN.md)
 
-# ✔[UptimeFlare](https://github.com/lyc8503/UptimeFlare)
+# uptimeflare-ui
 
-A more advanced, serverless, and free uptime monitoring & status page solution, powered by Cloudflare Workers, complete with a user-friendly interface.
+A redesigned front end for [UptimeFlare](https://github.com/lyc8503/UptimeFlare), the serverless uptime monitoring and status page solution running on Cloudflare Workers.
 
-📢 **[[SECURITY ADVISORY](https://github.com/lyc8503/UptimeFlare/security/advisories/GHSA-36q9-v7p3-vj6v) 2026/03/04]** A vulnerability (CVE-2026-29779) that could expose monitor configuration and credentials in `uptime.config.ts` to clients was fixed. Versions between 2025-09-21 (from commit `41257c6`) and 2026-03-04 are affected. **Affected users are strongly advised to upgrade to the latest version.**
+The monitoring engine, configuration format and deployment process are unchanged from upstream. Only the UI layer was replaced: Mantine was removed in favour of a self-contained CSS design system with a slate palette, grouped monitor cards, availability and heartbeat strips, and separate light/dark semantic colors.
 
-🎉 **[UPDATE 2026/01/03]** I have just migrated UptimeFlare from KV to D1 Database. I also updated the Terraform Cloudflare provider to v5 and improved the deployment process. The data structure has been optimized to resolve long-standing performance issues.
+Based on UptimeFlare by [lyc8503](https://github.com/lyc8503), MIT licensed. Upstream history is preserved, so updates can be merged in later.
 
-New users can deploy directly, while existing users can have a simple auto migration process (upgrade docs below)! Feel free to open an issue if you run into any trouble deploying.
+## Screenshots
 
-## ⭐Features
+Light theme:
 
-- Open-source, easy to deploy (in under 10 minutes, no local tools required), and free
-- Monitoring capabilities
-  - Up to 50 checks at 1-minute intervals
-  - Geo-specific checks from over [310 cities](https://www.cloudflare.com/network/) worldwide
-  - Support for HTTP/HTTPS/TCP port monitoring
-  - Up to 90-day uptime history and uptime percentage tracking
-  - Customizable request methods, headers, and body for HTTP(s)
-  - Custom status code & keyword checks for HTTP(s)
-  - Downtime notification supporting [100+ notification channels](https://github.com/caronc/apprise/wiki)
-  - Customizable Webhook
-  - Multi-language support (English/Chinese)
-- Status page
-  - Interactive ping (response time) chart for all types of monitors
-  - Scheduled maintenances alerts & Incident history page
-  - Responsive UI that adapts to your system theme
-  - Customizable status page
-  - Use your own domain with CNAME
-  - Optional password authentication (private status page)
-  - JSON API for fetching realtime status data
+![Light theme](docs/desktop.png)
 
-## 👀Demo
+Dark theme:
 
-My status page (Online demo): https://uptimeflare.pages.dev/
+![Dark theme](docs/desktop-dark.png)
 
-Some screenshots:
+## What changed
 
-![Desktop, Light theme](docs/desktop.png)
+- Design system lives in `styles/global.css`; no component library is used in the UI layer
+- Sticky blurred header with site title, optional description, navigation links and a three-way theme switch (system / light / dark) persisted in `localStorage`
+- Status banner tinted by overall state, with up / down / maintenance counts and a state pill
+- Monitors rendered as grouped sections with a two-column card grid and per-group operational counts
+- Each card shows a status dot, name, protocol label, uptime percentage, a 90-day availability strip, a recent-checks heartbeat strip, last-checked time with average and P95 latency, and a response-time chart
+- Availability cells reveal per-day uptime and downtime on hover, are keyboard reachable, and open an incident detail dialog (Esc closes it)
+- Semantic colors are CSS variables with light and dark variants; charts recolor when the theme changes
+- Incident history page restyled with month navigation and a monitor filter
+- `pageConfig.description` added for the header subtitle
 
-## ⚡Quickstart / 📄Documentation
+## Features
 
-Please refer to [Wiki](https://github.com/lyc8503/UptimeFlare/wiki)
+Inherited from upstream:
 
-## 🚀Upgrade existing deployments
+- Up to 50 checks at 1-minute intervals, HTTP/HTTPS/TCP port monitoring
+- Geo-specific checks from [310+ cities](https://www.cloudflare.com/network/)
+- Up to 90 days of uptime history and uptime percentage tracking
+- Custom request methods, headers and body; expected status codes and keyword checks
+- Downtime notifications through [100+ channels](https://github.com/caronc/apprise/wiki) and custom webhooks
+- Scheduled maintenance windows and incident history
+- Optional password protection, custom domain via CNAME, JSON API for realtime status
+- Multi-language UI: English, Simplified/Traditional Chinese, French, German
 
-Get the latest features right away with [simple upgrade process](https://github.com/lyc8503/UptimeFlare/wiki/Synchronize-updates-from-upstream)
+## Deployment
 
-## ⚙️Docs for developer
+Deployment is identical to upstream. Follow the [UptimeFlare Wiki](https://github.com/lyc8503/UptimeFlare/wiki) and configure monitors and page options in `uptime.config.ts`.
 
-To contribute new features or customize your deployment furthermore, see [here](https://github.com/lyc8503/UptimeFlare/wiki/How-to-develop).
+This fork is based on upstream `main` and includes the fix for CVE-2026-29779 described in the [upstream security advisory](https://github.com/lyc8503/UptimeFlare/security/advisories/GHSA-36q9-v7p3-vj6v).
 
-## New features (TODOs)
+## Local development
 
-- [x] Specify region for monitors
-- [x] TCP `opened` promise
-- [x] Use apprise to support various notification channels
-- [x] ~~Telegram example~~
-- [x] ~~[Bark](https://bark.day.app) example~~
-- [x] ~~Email notification via Cloudflare Email Workers~~
-- [x] Improve docs by providing simple examples
-- [x] Notification grace period
-- [ ] SSL certificate checks
-- [x] ~~Self-host Dockerfile~~
-- [x] Incident history
-- [x] Improve `checkLocationWorkerRoute` and fix possible `proxy failed`
-- [x] Groups
-- [x] Remove old incidents
-- [x] ~~Known issue~~: `fetch` doesn't support non-standard port (resolved after CF update)
-- [x] Compatibility date update
-- [x] Scheduled Maintenance
-- [x] Add docs for dev
-- [x] Migration to Terraform Cloudflare provider version 5.x
-- [x] Cloudflare D1 database
-- [x] Scheduled maintenances (via IIFE)
-- [x] Simpler config example
-- [x] Upcoming maintenances
-- [x] Universal Webhook upgrade
-- [x] i18n...? (maybe)
-- [ ] ICMP via proxy?
-- [x] Add default UA
-- [x] Customizable footer
-- [x] New header logo
-- [x] Improve CPU time usage
-- [x] Local deployment (docs WIP)
+```bash
+npm ci
+npm run dev
+npm run preview
+```
+
+The index page reads monitor state from D1, so plain `next dev` cannot render it without Cloudflare bindings. Use `npm run preview` (build plus `wrangler pages dev`) for a local end-to-end run. The incident history page works without bindings.
+
+Do not run `npm run build` while `npm run dev` is running: the build overwrites `.next` and breaks the running dev server. Delete `.next` and restart if that happens.
+
+## Syncing with upstream
+
+```bash
+git remote add upstream https://github.com/lyc8503/UptimeFlare.git
+git fetch upstream
+git merge upstream/main
+```
+
+Conflicts are expected in `components/`, `pages/` and `styles/`, since those were rewritten.
+
+## Project layout
+
+| Path | Purpose |
+| --- | --- |
+| `styles/global.css` | Design tokens and all component styles |
+| `util/color.ts` | Uptime color thresholds, returns theme-aware CSS variables |
+| `util/useThemeVar.ts` | Reads a CSS variable and tracks theme changes |
+| `components/` | Header, status banner, monitor cards, strips, chart, dialogs |
+| `pages/` | Status page and incident history page |
+| `worker/` | Upstream monitoring worker, unchanged |
+| `uptime.config.ts` | Monitors, notifications, maintenance windows, page options |
+
+## License
+
+MIT, as upstream. See [LICENSE](LICENSE).
