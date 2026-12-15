@@ -49,6 +49,12 @@ export default async function handler(req: NextRequest): Promise<Response> {
       await getFromStore(process.env as any, 'state')
     )
 
+    if (!compactedState.incidentLen(monitorId)) {
+      return new Response(JSON.stringify(errorBadge(label, 'unknown')), {
+        headers: jsonHeaders,
+        status: 404,
+      })
+    }
     const lastIncident = compactedState.getIncident(
       monitorId,
       compactedState.incidentLen(monitorId) - 1

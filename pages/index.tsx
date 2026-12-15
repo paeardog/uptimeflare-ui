@@ -1,3 +1,5 @@
+import { useState, useEffect } from 'react'
+import type { useTheme } from '@/util/theme'
 import Head from 'next/head'
 
 import { MonitorTarget } from '@/types/config'
@@ -12,11 +14,22 @@ import { CompactedMonitorStateWrapper, getFromStore } from '@/worker/src/store'
 
 export const runtime = 'experimental-edge'
 
+function readMonitorId() {
+  const hash = window.location.hash.slice(1)
+  try {
+    return decodeURIComponent(hash)
+  } catch {
+    return hash
+  }
+}
+
 export default function Home({
+  theme,
   compactedStateStr,
   monitors,
 }: {
-  compactedStateStr: string
+  theme: ReturnType<typeof useTheme>
+  compactedStateStr: string | null
   monitors: MonitorTarget[]
   tooltip?: string
   statusPageLink?: string
@@ -25,7 +38,12 @@ export default function Home({
   let state = new CompactedMonitorStateWrapper(compactedStateStr).uncompact()
 
   // Specify monitorId in URL hash to view a specific monitor (can be used in iframe)
-  const monitorId = window.location.hash.substring(1)
+  const [monitorId, setMonitorId] = useState(readMonitorId)
+  useEffect(() => {
+    const update = () => setMonitorId(readMonitorId())
+    window.addEventListener('hashchange', update)
+    return () => window.removeEventListener('hashchange', update)
+  }, [])
   if (monitorId) {
     const monitor = monitors.find((monitor) => monitor.id === monitorId)
     if (!monitor || !state) {
@@ -46,7 +64,13 @@ export default function Home({
 
   const total = state.overallUp + state.overallDown
   const tone =
-    total === 0 ? 'unknown' : state.overallUp === 0 ? 'down' : state.overallDown === 0 ? 'up' : 'mixed'
+    total === 0
+      ? 'unknown'
+      : state.overallUp === 0
+      ? 'down'
+      : state.overallDown === 0
+      ? 'up'
+      : 'mixed'
 
   return (
     <>
@@ -56,7 +80,7 @@ export default function Home({
       </Head>
 
       <main>
-        <Header tone={tone as 'up' | 'down' | 'mixed' | 'unknown'} />
+        <Header theme={theme} tone={tone as 'up' | 'down' | 'mixed' | 'unknown'} />
 
         <div className="wrap main">
           {state.lastUpdate === 0 ? (
@@ -86,12 +110,9 @@ export async function getServerSideProps() {
       id: monitor.id,
       name: monitor.name,
       method: monitor.method,
-      // @ts-ignore
-      tooltip: monitor?.tooltip,
-      // @ts-ignore
-      statusPageLink: monitor?.statusPageLink,
-      // @ts-ignore
-      hideLatencyChart: monitor?.hideLatencyChart,
+      tooltip: monitor.tooltip ?? null,
+      statusPageLink: monitor.statusPageLink ?? null,
+      hideLatencyChart: monitor.hideLatencyChart ?? false,
     }
   })
 

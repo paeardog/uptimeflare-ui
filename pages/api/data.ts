@@ -26,6 +26,9 @@ export default async function handler(req: NextRequest): Promise<Response> {
   let monitors: any = {}
 
   for (let monitor of workerConfig.monitors) {
+    // A newly configured monitor has no samples until the first check.
+    if (!compactedState.incidentLen(monitor.id) || !compactedState.data.latency[monitor.id]?.ping)
+      continue
     const lastIncident = compactedState.getIncident(
       monitor.id,
       compactedState.incidentLen(monitor.id) - 1

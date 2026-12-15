@@ -26,41 +26,43 @@ export default function MonitorDetail({
   const isDown = lastIncident ? lastIncident.end === null : false
   const tone = hasMaintenance ? 'maintenance' : !hasData ? 'unknown' : isDown ? 'down' : 'up'
 
-  let uptimeValue = 100
-  if (hasData && incidents.length > 0) {
-    const totalTime = Date.now() / 1000 - incidents[0].start[0]
-    let downTime = 0
-    for (const incident of incidents) {
-      downTime += (incident.end ?? Date.now() / 1000) - incident.start[0]
-    }
-    uptimeValue = ((totalTime - downTime) / totalTime) * 100
-  }
-  const uptimeLabel = `${uptimeValue.toFixed(3).replace(/\.?0+$/, '')}%`
+  const end = state.lastUpdate
+  const firstDay = new Date(end * 1000)
+  firstDay.setHours(0, 0, 0, 0)
+  firstDay.setDate(firstDay.getDate() - 89)
+  const start = Math.max(
+    firstDay.getTime() / 1000,
+    incidents[0]?.start[0] ?? latency[0]?.time ?? end
+  )
+  const downTime = incidents.reduce(
+    (sum, incident) =>
+      sum + Math.max(0, Math.min(incident.end ?? end, end) - Math.max(incident.start[0], start)),
+    0
+  )
+  const uptimeValue = end > start ? Math.max(0, 100 * (1 - downTime / (end - start))) : NaN
+  const uptimeLabel = Number.isFinite(uptimeValue) ? Number(uptimeValue.toFixed(3)) + '%' : '—'
 
-  const pings = latency.map((point) => point.ping).filter((point) => point > 0)
-  let avgPing: number | null = null
-  let p95Ping: number | null = null
-  if (pings.length > 0) {
-    let sum = 0
-    for (const ping of pings) sum += ping
-    avgPing = Math.round(sum / pings.length)
-    const sorted = [...pings]
-    for (let i = 0; i < sorted.length; i++) {
-      for (let j = 0; j < sorted.length - 1 - i; j++) {
-        if (sorted[j] > sorted[j + 1]) {
-          const tmp = sorted[j]
-          sorted[j] = sorted[j + 1]
-          sorted[j + 1] = tmp
-        }
-      }
-    }
-    p95Ping = sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * 0.95))]
-  }
+  // A failed response (including a timeout) can still have positive latency.
+  // Both series are stored in chronological order, with exclusive incident ends.
+  let index = 0
+  const checks = latency.map((point) => {
+    while (index < incidents.length && (incidents[index].end ?? Infinity) <= point.time) index++
+    const failed = incidents[index] ? incidents[index].start[0] <= point.time : false
+    return { ...point, up: incidents.length ? !failed : point.ping > 0 }
+  })
+  const pings = checks
+    .filter((point) => point.up)
+    .map((point) => point.ping)
+    .sort((a, b) => a - b)
+  const avgPing = pings.length
+    ? Math.round(pings.reduce((sum, ping) => sum + ping, 0) / pings.length)
+    : null
+  const p95Ping = pings.length ? pings[Math.ceil(pings.length * 0.95) - 1] : null
 
   const type =
     monitor.method === 'TCP_PING' ? 'TCP' : monitor.method === 'ICMP_PING' ? 'ICMP' : 'HTTP'
 
-  const recent = latency.slice(-60)
+  const recent = checks.slice(-60)
   const lastChecked =
     recent.length > 0 ? new Date(recent[recent.length - 1].time * 1000).toLocaleString() : null
 
@@ -79,7 +81,16 @@ export default function MonitorDetail({
                 monitor.name
               )}
             </div>
-            <div className="card-type">{type}</div>
+            <div className="card-type">
+              {type} ·{' '}
+              {hasMaintenance
+                ? t('Maintenance')
+                : !hasData
+                ? t('No Data')
+                : isDown
+                ? t('Down')
+                : t('Operational')}
+            </div>
           </div>
         </div>
         {hasData && (
@@ -96,28 +107,36 @@ export default function MonitorDetail({
 
           <div className="label">{t('Recent checks')}</div>
           <div className="strip strip-beats">
-            {recent.map((point) => (
+            {recent.map((point, i) => (
               <span
                 key={point.time}
-                className={`beat tip ${point.ping > 0 ? 'beat-up' : 'beat-down'}`}
+                style={{ '--position': (i + 0.5) / recent.length } as React.CSSProperties}
+                className={`beat tip ${point.up ? 'beat-up' : 'beat-down'}`}
                 data-tip={`${new Date(point.time * 1000).toLocaleString()}\n${
-                  point.ping > 0 ? `${point.ping} ms` : t('Down')
+                  point.up ? `${point.ping} ms` : t('Down')
                 }`}
               />
             ))}
           </div>
 
           <div className="foot">
-            {[
-              lastChecked ? `${t('Last checked')}: ${lastChecked}` : null,
-              avgPing !== null ? `${t('avg')} ${avgPing}ms` : null,
-              p95Ping !== null ? `${t('p95')} ${p95Ping}ms` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
+            <span title={lastChecked ?? undefined}>
+              {t('Last checked')}{' '}
+              {new Date(recent[recent.length - 1].time * 1000).toLocaleTimeString()}
+            </span>
+            {avgPing !== null && (
+              <span>
+                {t('avg')} <b>{avgPing} ms</b>
+              </span>
+            )}
+            {p95Ping !== null && (
+              <span>
+                {t('p95')} <b>{p95Ping} ms</b>
+              </span>
+            )}
           </div>
 
-          {!monitor.hideLatencyChart && <DetailChart monitor={monitor} state={state} />}
+          {!monitor.hideLatencyChart && <DetailChart checks={checks} />}
         </>
       ) : (
         <p className="foot">{t('No data available')}</p>

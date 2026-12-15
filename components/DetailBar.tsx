@@ -38,18 +38,22 @@ export default function DetailBar({
     return Math.max(0, Math.min(x2, y2) - Math.max(x1, y1))
   }
 
-  const currentTime = Math.round(Date.now() / 1000)
-  const monitorStartTime = state.incident[monitor.id]?.[0]?.start?.[0] ?? currentTime
+  const currentTime = state.lastUpdate
+  const monitorStartTime =
+    state.incident[monitor.id]?.[0]?.start?.[0] ??
+    state.latency[monitor.id]?.[0]?.time ??
+    currentTime
   const incidents = state.incident[monitor.id] ?? []
 
-  const todayStart = new Date()
+  const todayStart = new Date(currentTime * 1000)
   todayStart.setHours(0, 0, 0, 0)
 
   const days: DetailDay[] = []
 
   for (let i = 89; i >= 0; i--) {
-    const dayStart = Math.round(todayStart.getTime() / 1000) - i * 86400
-    const dayEnd = dayStart + 86400
+    const date = new Date(todayStart)
+    const dayStart = date.setDate(todayStart.getDate() - i) / 1000
+    const dayEnd = date.setDate(date.getDate() + 1) / 1000
 
     const dayMonitorTime = overlapLen(dayStart, dayEnd, monitorStartTime, currentTime)
     let dayDownTime = 0
@@ -86,9 +90,18 @@ export default function DetailBar({
       }
     }
 
-    const dayPercent = (((dayMonitorTime - dayDownTime) / dayMonitorTime) * 100).toPrecision(4)
+    const dayPercent =
+      dayMonitorTime > 0
+        ? (Math.max(0, 1 - dayDownTime / dayMonitorTime) * 100).toPrecision(4)
+        : 'NaN'
 
-    days.push({ key: i, dayStart, percent: dayPercent, downTime: dayDownTime, reasons: incidentReasons })
+    days.push({
+      key: i,
+      dayStart,
+      percent: dayPercent,
+      downTime: dayDownTime,
+      reasons: incidentReasons,
+    })
   }
 
   const openDay = (day: DetailDay) => {
@@ -105,7 +118,7 @@ export default function DetailBar({
   return (
     <>
       <div className="strip">
-        {days.map((day) => {
+        {days.map((day, index) => {
           const hasData = !Number.isNaN(Number(day.percent))
           const tooltip = hasData
             ? `${t('percent at date', {
@@ -129,10 +142,13 @@ export default function DetailBar({
               role={day.downTime > 0 ? 'button' : undefined}
               tabIndex={day.downTime > 0 ? 0 : undefined}
               aria-label={day.downTime > 0 ? tooltip.replace(/\n/g, ' ') : undefined}
-              style={{
-                background: getColor(day.percent, false),
-                cursor: day.downTime > 0 ? 'pointer' : 'default',
-              }}
+              style={
+                {
+                  '--position': (index + 0.5) / days.length,
+                  background: getColor(day.percent, false),
+                  cursor: day.downTime > 0 ? 'pointer' : 'default',
+                } as React.CSSProperties
+              }
               onClick={() => openDay(day)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -147,7 +163,7 @@ export default function DetailBar({
 
       <div className="strip-legend">
         <span>{new Date(days[0].dayStart * 1000).toLocaleDateString()}</span>
-        <span>{new Date().toLocaleDateString()}</span>
+        <span>{todayStart.toLocaleDateString()}</span>
       </div>
 
       {modal && (
@@ -155,7 +171,12 @@ export default function DetailBar({
           <div className="modal" onClick={(e) => e.stopPropagation()}>
             <div className="modal-head">
               <span>{modal.title}</span>
-              <button type="button" className="modal-close" onClick={() => setModal(null)} aria-label="close">
+              <button
+                type="button"
+                className="modal-close"
+                onClick={() => setModal(null)}
+                aria-label="close"
+              >
                 ×
               </button>
             </div>

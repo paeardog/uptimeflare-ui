@@ -1,3 +1,4 @@
+import type { useTheme } from '@/util/theme'
 import Head from 'next/head'
 
 import { MaintenanceConfig, MonitorTarget } from '@/types/config'
@@ -13,7 +14,7 @@ export const runtime = 'experimental-edge'
 
 function getSelectedMonth() {
   const hash = window.location.hash.replace('#', '')
-  if (!hash) {
+  if (!/^\d{4}-(0[1-9]|1[0-2])(?:-|$)/.test(hash)) {
     const now = new Date()
     return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0')
   }
@@ -51,7 +52,13 @@ function getPrevNextMonth(monthStr: string) {
   }
 }
 
-export default function IncidentsPage({ monitors }: { monitors: MonitorTarget[] }) {
+export default function IncidentsPage({
+  monitors,
+  theme,
+}: {
+  theme: ReturnType<typeof useTheme>
+  monitors: MonitorTarget[]
+}) {
   const { t } = useTranslation('common')
   const [selectedMonitor, setSelectedMonitor] = useState<string>('')
   const [selectedMonth, setSelectedMonth] = useState(getSelectedMonth())
@@ -64,7 +71,7 @@ export default function IncidentsPage({ monitors }: { monitors: MonitorTarget[] 
 
   const filteredIncidents = filterIncidentsByMonth(maintenances, selectedMonth, monitors)
   const monitorFilteredIncidents = selectedMonitor
-    ? filteredIncidents.filter((i) => i.monitors.find((e) => e.id === selectedMonitor))
+    ? filteredIncidents.filter((i) => i.monitors.find((e) => e?.id === selectedMonitor))
     : filteredIncidents
 
   const { prev, next } = getPrevNextMonth(selectedMonth)
@@ -85,7 +92,7 @@ export default function IncidentsPage({ monitors }: { monitors: MonitorTarget[] 
       </Head>
 
       <main>
-        <Header />
+        <Header theme={theme} />
 
         <div className="wrap main">
           <div className="toolbar">

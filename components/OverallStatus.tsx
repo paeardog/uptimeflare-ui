@@ -25,7 +25,14 @@ export default function OverallStatus({
   const { t } = useTranslation('common')
 
   const total = state.overallUp + state.overallDown
-  const tone = total === 0 ? 'unknown' : state.overallUp === 0 ? 'down' : state.overallDown === 0 ? 'up' : 'mixed'
+  const tone =
+    total === 0
+      ? 'unknown'
+      : state.overallUp === 0
+      ? 'down'
+      : state.overallDown === 0
+      ? 'up'
+      : 'mixed'
 
   let statusString = ''
   if (total === 0) {
@@ -38,15 +45,6 @@ export default function OverallStatus({
     statusString = t('Some systems not operational', { down: state.overallDown, total })
   }
 
-  const toneLabel =
-    tone === 'up'
-      ? t('Operational')
-      : tone === 'down'
-        ? t('Down')
-        : tone === 'mixed'
-          ? t('Degraded')
-          : t('No data yet')
-
   const [openTime] = useState(Math.round(Date.now() / 1000))
   const [currentTime, setCurrentTime] = useState(Math.round(Date.now() / 1000))
   const isWindowVisible = useWindowVisibility()
@@ -54,13 +52,14 @@ export default function OverallStatus({
   useEffect(() => {
     const interval = setInterval(() => {
       if (!isWindowVisible) return
-      if (currentTime - state.lastUpdate > 300 && currentTime - openTime > 30) {
+      const now = Math.floor(Date.now() / 1000)
+      if (now - state.lastUpdate > 300 && now - openTime > 30) {
         window.location.reload()
       }
-      setCurrentTime(Math.round(Date.now() / 1000))
+      setCurrentTime(now)
     }, 1000)
     return () => clearInterval(interval)
-  })
+  }, [isWindowVisible, openTime, state.lastUpdate])
 
   const now = new Date()
 
@@ -90,16 +89,31 @@ export default function OverallStatus({
     <>
       <section className="banner" data-tone={tone}>
         <div className="banner-top">
+          <svg className="status-icon" viewBox="0 0 48 48" fill="none" aria-hidden="true">
+            <circle cx="24" cy="24" r="22" fill="currentColor" />
+            <path
+              d={
+                tone === 'up'
+                  ? 'M14 24l7 7 13-14'
+                  : tone === 'unknown'
+                  ? 'M16 24h16'
+                  : 'M24 14v12m0 7v.1'
+              }
+              stroke="var(--card)"
+              strokeWidth="4"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
           <div>
-            <h2 className="banner-title">{statusString}</h2>
+            <h1 className="banner-title">{statusString}</h1>
             <div className="banner-sub">
               {t('Last updated on', {
                 date: new Date(state.lastUpdate * 1000).toLocaleString(),
-                seconds: currentTime - state.lastUpdate,
+                seconds: Math.max(0, currentTime - state.lastUpdate),
               })}
             </div>
           </div>
-          <span className={`pill pill-${tone}`}>{toneLabel}</span>
         </div>
 
         <div className="summary">

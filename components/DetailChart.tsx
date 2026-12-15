@@ -11,7 +11,7 @@ import {
   TimeScale,
 } from 'chart.js'
 import 'chartjs-adapter-moment'
-import { MonitorState, MonitorTarget } from '@/types/config'
+import type { LatencyRecord } from '@/types/config'
 import { codeToCountry } from '@/util/iata'
 import { useThemeVar } from '@/util/useThemeVar'
 import { useTranslation } from 'react-i18next'
@@ -27,20 +27,14 @@ ChartJS.register(
   TimeScale
 )
 
-export default function DetailChart({
-  monitor,
-  state,
-}: {
-  monitor: MonitorTarget
-  state: MonitorState
-}) {
+export default function DetailChart({ checks }: { checks: (LatencyRecord & { up: boolean })[] }) {
   const { t } = useTranslation('common')
   const lineColor = useThemeVar('--chart-line', '#64748b')
   const gridColor = useThemeVar('--chart-grid', 'rgba(100, 116, 139, 0.16)')
   const tickColor = useThemeVar('--chart-tick', '#94a3b8')
-  const latencyData = state.latency[monitor.id].map((point) => ({
+  const latencyData = checks.map((point) => ({
     x: point.time * 1000,
-    y: point.ping,
+    y: point.up ? point.ping : null,
     loc: point.loc,
   }))
 
@@ -71,7 +65,7 @@ export default function DetailChart({
       tooltip: {
         callbacks: {
           label: (item: any) => {
-            if (item.parsed.y) {
+            if (item.parsed.y != null) {
               return `${item.parsed.y}ms (${codeToCountry(item.raw.loc)})`
             }
           },
@@ -86,7 +80,8 @@ export default function DetailChart({
         align: 'start' as const,
         color: tickColor,
         font: {
-          size: 11,
+          size: 12,
+          family: 'Inter, "Noto Sans SC", sans-serif',
           weight: '400',
         },
       },
@@ -94,9 +89,12 @@ export default function DetailChart({
     scales: {
       x: {
         type: 'time' as const,
+        time: { displayFormats: { minute: 'HH:mm', hour: 'HH:mm' } },
         ticks: {
           source: 'auto' as const,
           maxRotation: 0,
+          maxTicksLimit: 6,
+          autoSkipPadding: 20,
           autoSkip: true,
           color: tickColor,
         },

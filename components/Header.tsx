@@ -1,28 +1,20 @@
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import type { ThemeMode, useTheme } from '@/util/theme'
 import { pageConfig } from '@/uptime.config'
 import { PageConfigLink } from '@/types/config'
 import { useTranslation } from 'react-i18next'
 
-type ThemeMode = 'system' | 'light' | 'dark'
 type Tone = 'up' | 'down' | 'mixed' | 'unknown'
-
-function resolveDark(mode: ThemeMode) {
-  return (
-    mode === 'dark' ||
-    (mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
-  )
-}
-
-function applyTheme(mode: ThemeMode) {
-  const dark = resolveDark(mode)
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-  document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
-}
 
 function SunIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+    >
       <circle cx="12" cy="12" r="4" />
       <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
     </svg>
@@ -46,24 +38,14 @@ function SystemIcon() {
   )
 }
 
-export default function Header({ tone }: { tone?: Tone }) {
+export default function Header({
+  tone,
+  theme: { mode: theme, select: selectTheme },
+}: {
+  tone?: Tone
+  theme: ReturnType<typeof useTheme>
+}) {
   const { t } = useTranslation('common')
-  const [theme, setTheme] = useState<ThemeMode>('system')
-
-  useEffect(() => {
-    const stored = localStorage.getItem('theme')
-    if (stored === 'light' || stored === 'dark' || stored === 'system') {
-      setTheme(stored)
-      applyTheme(stored)
-    }
-  }, [])
-
-  const selectTheme = (mode: ThemeMode) => {
-    setTheme(mode)
-    localStorage.setItem('theme', mode)
-    applyTheme(mode)
-  }
-
   const links = [{ label: t('Incidents'), link: '/incidents' }, ...(pageConfig.links || [])]
 
   const linkToElement = (link: PageConfigLink, i: number) => (
@@ -89,7 +71,17 @@ export default function Header({ tone }: { tone?: Tone }) {
     <header className="site-header">
       <div className="wrap header-inner">
         <div className="brand">
-          {tone ? <span className="brand-dot" data-tone={tone} /> : null}
+          <svg className="brand-mark" data-tone={tone} viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="10" fill="currentColor" />
+            <path
+              d="M5 17h5l4-9 5 16 3-7h5"
+              fill="none"
+              stroke="var(--card)"
+              strokeWidth="2.3"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
           <div style={{ minWidth: 0 }}>
             <Link href="/" className="site-title">
               {pageConfig.title ?? 'Status'}
